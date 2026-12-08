@@ -323,8 +323,8 @@
         baseMagnetSub: (pct) => `Бонус к монетам: +${pct}%`,
         winTitle: '🌿 Лес защищён!',
         loseTitle: '🍂 Рубеж прорван!',
-        winDesc: 'Волны отбиты. Улучши защитников и Древо перед следующим этапом.',
-        loseDesc: 'Враги добрались до нижнего рубежа. Прокачайся и попробуй снова.',
+        winDesc: 'Зомби отброшены. Улучши защитников и Древо перед следующим этапом.',
+        loseDesc: 'Зомби добрались до нижнего рубежа. Прокачайся и попробуй снова.',
         doubleAd: '🎬 ×2 Монеты (Rich Ads)',
         claimedAd: '✅ ×2 Монеты получены',
         nextBtn: '⚡ Прокачка и следующий бой',
@@ -348,8 +348,8 @@
         baseMagnetSub: (pct) => `Coin bonus: +${pct}%`,
         winTitle: '🌿 Grove Defended!',
         loseTitle: '🍂 Breach Detected!',
-        winDesc: 'All waves cleared. Upgrade units and the Tree for the next stage.',
-        loseDesc: 'Enemies broke through the lower line. Upgrade and try again.',
+        winDesc: 'Zombies repelled. Upgrade units and the Tree for the next stage.',
+        loseDesc: 'Zombies broke through the lower line. Upgrade and try again.',
         doubleAd: '🎬 ×2 Coins (Rich Ads)',
         claimedAd: '✅ ×2 Coins Claimed',
         nextBtn: '⚡ Upgrade & Next Stage',
@@ -367,12 +367,12 @@
     ];
 
     const ENEMIES = [
-      { id: 'slug', icon: '🐌', ru: 'Садовый слизень', en: 'Garden Slug', hp: 85, speed: 0.34, dmg: 14, coins: 7, radius: 15 },
-      { id: 'earwig', icon: '🪲', ru: 'Шустрый уховёрт', en: 'Dash Earwig', hp: 55, speed: 0.68, dmg: 12, coins: 9, radius: 14 },
-      { id: 'beetle', icon: '🐢', ru: 'Жук-панцирник', en: 'Shell Beetle', hp: 230, speed: 0.25, dmg: 22, coins: 18, radius: 18 },
-      { id: 'vaulter', icon: '🐸', ru: 'Гоблин-прыгун', en: 'Goblin Vaulter', hp: 95, speed: 0.46, dmg: 18, coins: 22, radius: 16, canJump: true },
-      { id: 'shaman', icon: '👺', ru: 'Лесной шаман', en: 'Blight Shaman', hp: 130, speed: 0.30, dmg: 16, coins: 32, radius: 17, buffTimer: 4.0 },
-      { id: 'boss', icon: '🪵', ru: 'Король Тлей', en: 'Blight Stump King', hp: 980, speed: 0.18, dmg: 45, coins: 260, radius: 26, isBoss: true }
+      { id: 'zombie_walker', ru: 'Лесной зомби', en: 'Forest Zombie', hp: 85, speed: 0.34, dmg: 14, coins: 7, radius: 16 },
+      { id: 'zombie_runner', ru: 'Зомби-бегун', en: 'Zombie Runner', hp: 55, speed: 0.68, dmg: 12, coins: 9, radius: 15 },
+      { id: 'zombie_brute', ru: 'Зомби-громила', en: 'Zombie Brute', hp: 230, speed: 0.25, dmg: 22, coins: 18, radius: 19 },
+      { id: 'zombie_leaper', ru: 'Зомби-прыгун', en: 'Zombie Leaper', hp: 95, speed: 0.46, dmg: 18, coins: 22, radius: 16, canJump: true },
+      { id: 'zombie_warlock', ru: 'Зомби-колдун', en: 'Zombie Warlock', hp: 130, speed: 0.30, dmg: 16, coins: 32, radius: 17, buffTimer: 4.0 },
+      { id: 'zombie_boss', ru: 'Зомби-Древень', en: 'Zombie Stump Lord', hp: 980, speed: 0.18, dmg: 45, coins: 260, radius: 27, isBoss: true }
     ];
 
     function loadSave() {
@@ -485,10 +485,10 @@
       const count = 6 + waveIdx * 3 + Math.min(8, stage);
 
       for (let i = 0; i < count; i++) {
-        let pool = ['slug', 'earwig'];
-        if (stage >= 2) pool.push('beetle');
-        if (stage >= 3) pool.push('vaulter');
-        if (stage >= 4) pool.push('shaman');
+        let pool = ['zombie_walker', 'zombie_runner'];
+        if (stage >= 2) pool.push('zombie_brute');
+        if (stage >= 3) pool.push('zombie_leaper');
+        if (stage >= 4) pool.push('zombie_warlock');
         const typeId = pool[(i + waveIdx + stage) % pool.length];
         const tpl = ENEMIES.find(e => e.id === typeId);
         queue.push({
@@ -643,7 +643,7 @@
       en.hitFlash = 0.14;
       en.shake = 0.14;
       if (showPop) {
-        addPopup(en.x + (Math.random() - 0.5) * 10, en.y - 14, `-${Math.round(dmg)}`, color);
+        addPopup(en.x + (Math.random() - 0.5) * 10, en.y - 16, `-${Math.round(dmg)}`, color);
       }
     }
 
@@ -818,7 +818,7 @@
             ...item,
             col,
             x: m.padX + (col + 0.5) * m.w,
-            y: m.topPad + 16,
+            y: m.topPad + 18,
             slowTimer: 0,
             buffCooldown: 2.5,
             attackCooldown: 0,
@@ -951,8 +951,8 @@
         if (en.shake > 0) en.shake = Math.max(0, en.shake - s);
 
         if (en.hp <= 0) {
-          addRing(en.x, en.y, en.isBoss ? 42 : 22, '#ffd15c');
-          spawnBurst(en.x, en.y, '#ffd15c', en.isBoss ? 22 : 10);
+          addRing(en.x, en.y, en.isBoss ? 44 : 22, '#ffd15c');
+          spawnBurst(en.x, en.y, '#84cc16', en.isBoss ? 22 : 10);
           if (Math.random() < 0.45 || en.isBoss) {
             state.pickups.push({
               kind: 'coin',
@@ -995,16 +995,16 @@
         if (blocker && en.y >= m.topPad + curRow * m.h + m.h * 0.25 && en.y <= m.topPad + (curRow + 1) * m.h) {
           if (en.canJump && !en.jumped && curRow + 1 < ROWS && !state.grid[curRow + 1][en.col]) {
             en.jumped = true;
-            addRing(en.x, en.y, 20, '#6ee76b');
+            addRing(en.x, en.y, 20, '#84cc16');
             en.y += m.h * 1.05;
-            addRing(en.x, en.y, 22, '#6ee76b');
-            spawnBurst(en.x, en.y, '#6ee76b', 9);
+            addRing(en.x, en.y, 22, '#84cc16');
+            spawnBurst(en.x, en.y, '#84cc16', 9);
             continue;
           }
           en.attackCooldown -= s;
           if (en.attackCooldown <= 0) {
             en.attackCooldown = 1.0;
-            en.shake = 0.12;
+            en.shake = 0.14;
             damageUnit(curRow, en.col, en.dmg);
             if (blocker.thorns) {
               damageEnemy(en, blocker.thorns, '#86efac', false);
@@ -1013,7 +1013,7 @@
         } else {
           const slowMult = en.slowTimer > 0 ? 0.6 : 1.0;
           en.y += en.speed * m.h * slowMult * s;
-          en.walkPhase += s * (6.5 * slowMult);
+          en.walkPhase += s * (en.id === 'zombie_runner' ? 11 : 6.8) * slowMult;
         }
 
         const bottomLine = m.topPad + ROWS * m.h;
@@ -1260,20 +1260,36 @@
       ctx.fill();
     }
 
-    function drawEnemy(en) {
-      const waddle = Math.sin(en.walkPhase) * (en.isBoss ? 2.5 : 4.5);
-      const tilt = Math.sin(en.walkPhase) * 0.08;
+    function drawAnimatedZombie(en) {
+      const p = en.walkPhase;
+      const legSwing = Math.sin(p) * (en.isBoss ? 5 : 6.5);
+      const armSwing = Math.cos(p) * 3.5;
+      const bodyBob = Math.abs(Math.sin(p)) * (en.isBoss ? 2.5 : 3.2);
+      const lean = en.id === 'zombie_runner' ? 0.14 : Math.sin(p) * 0.06;
       const shakeX = en.shake > 0 ? Math.cos(state.time * 60) * 4.5 : 0;
-      const x = en.x + waddle + shakeX;
-      const y = en.y;
+      const scale = en.isBoss ? 1.42 : en.id === 'zombie_brute' ? 1.18 : 1.0;
+
+      const skinColor = en.id === 'zombie_runner' ? '#7ec865'
+        : en.id === 'zombie_brute' ? '#659b5e'
+        : en.id === 'zombie_leaper' ? '#88d457'
+        : en.id === 'zombie_warlock' ? '#79b87a'
+        : en.isBoss ? '#5b8a4e'
+        : '#84c668';
+
+      const shirtColor = en.id === 'zombie_runner' ? '#4b5563'
+        : en.id === 'zombie_brute' ? '#57534e'
+        : en.id === 'zombie_leaper' ? '#3f6212'
+        : en.id === 'zombie_warlock' ? '#312e81'
+        : en.isBoss ? '#3b2818'
+        : '#4d6b53';
 
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(tilt);
+      ctx.translate(en.x + shakeX, en.y);
+      ctx.scale(scale, scale);
 
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
       ctx.beginPath();
-      ctx.ellipse(0, en.radius * 0.78, en.radius * 0.75, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 14, 13, 4.8, 0, 0, Math.PI * 2);
       ctx.fill();
 
       if (en.slowTimer > 0) {
@@ -1281,28 +1297,118 @@
         ctx.strokeStyle = '#67e8f9';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, en.radius + 3, 0, Math.PI * 2);
+        ctx.arc(0, 0, en.radius / scale + 4, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
 
       if (en.isBoss) {
         ctx.strokeStyle = 'rgba(255, 209, 92, 0.45)';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, en.radius + 5, state.time, state.time + Math.PI * 1.5);
+        ctx.arc(0, 0, en.radius / scale + 6, state.time, state.time + Math.PI * 1.5);
         ctx.stroke();
       }
 
-      ctx.font = `${en.isBoss ? 36 : 26}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(en.icon, 0, 0);
+      ctx.rotate(lean);
+      ctx.translate(0, -bodyBob);
+
+      ctx.strokeStyle = skinColor;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-5, 5);
+      ctx.lineTo(-5, 12 + legSwing * 0.55);
+      ctx.moveTo(5, 5);
+      ctx.lineTo(5, 12 - legSwing * 0.55);
+      ctx.stroke();
+
+      ctx.fillStyle = shirtColor;
+      ctx.beginPath();
+      ctx.roundRect(-8, -3, 16, 10, 4);
+      ctx.fill();
+
+      if (en.id === 'zombie_brute') {
+        ctx.fillStyle = '#78716c';
+        ctx.beginPath();
+        ctx.arc(-9, -1, 5.5, 0, Math.PI * 2);
+        ctx.arc(9, -1, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.strokeStyle = skinColor;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.lineTo(-12, 6 + armSwing * 0.5);
+      ctx.moveTo(8, 0);
+      ctx.lineTo(12, 6 - armSwing * 0.5);
+      ctx.stroke();
+
+      if (en.id === 'zombie_warlock') {
+        ctx.strokeStyle = '#a16207';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(13, 9);
+        ctx.lineTo(13, -12);
+        ctx.stroke();
+        ctx.fillStyle = '#a3e635';
+        ctx.beginPath();
+        ctx.arc(13, -14, 3.5 + Math.sin(state.time * 7) * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const headY = -10;
+      ctx.fillStyle = skinColor;
+      ctx.beginPath();
+      ctx.arc(0, headY, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (en.id === 'zombie_runner') {
+        ctx.fillStyle = '#374151';
+        ctx.beginPath();
+        ctx.arc(0, headY - 1, 9.2, Math.PI * 0.95, Math.PI * 2.05);
+        ctx.fill();
+      } else if (en.isBoss) {
+        ctx.fillStyle = '#d97706';
+        ctx.beginPath();
+        ctx.moveTo(-7, headY - 6);
+        ctx.lineTo(-9, headY - 14);
+        ctx.lineTo(-3, headY - 10);
+        ctx.lineTo(0, headY - 16);
+        ctx.lineTo(3, headY - 10);
+        ctx.lineTo(9, headY - 14);
+        ctx.lineTo(7, headY - 6);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = '#365314';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-2, headY - 8);
+        ctx.lineTo(-5, headY - 13);
+        ctx.moveTo(2, headY - 8);
+        ctx.lineTo(5, headY - 12);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = en.id === 'zombie_warlock' || en.isBoss ? '#fef08a' : '#ff4d5a';
+      ctx.beginPath();
+      ctx.arc(-3.2, headY + 0.5, 2, 0, Math.PI * 2);
+      ctx.arc(3.2, headY + 0.5, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-3.5, headY + 5);
+      ctx.lineTo(3.5, headY + 5);
+      ctx.stroke();
 
       if (en.hitFlash > 0) {
         ctx.fillStyle = `rgba(255, 255, 255, ${en.hitFlash * 5})`;
         ctx.beginPath();
-        ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+        ctx.arc(0, -1, 15, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -1310,7 +1416,7 @@
 
       const bw = en.isBoss ? 50 : 30;
       const hpFrac = Math.max(0, en.hp / en.maxHp);
-      const barY = en.y - en.radius - 9;
+      const barY = en.y - en.radius - 10;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
       ctx.beginPath();
       ctx.roundRect(en.x - bw / 2, barY, bw, 4.5, 2);
@@ -1359,7 +1465,7 @@
         ctx.restore();
       });
 
-      state.enemies.forEach(drawEnemy);
+      state.enemies.forEach(drawAnimatedZombie);
 
       state.projectiles.forEach(p => {
         p.trail.forEach((tr, idx) => {
