@@ -53,18 +53,18 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 5px;
+      gap: 4px;
     }
     .badge {
       background: var(--panel);
       border: 1px solid rgba(255,255,255,0.1);
       border-radius: 10px;
-      padding: 4px 7px;
-      font-size: 12px;
+      padding: 4px 6px;
+      font-size: 11px;
       font-weight: 700;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       white-space: nowrap;
     }
     .badge.mana { color: var(--mana); }
@@ -85,9 +85,7 @@
       color: #092011;
       border-color: var(--accent);
     }
-    .btn-mini.muted {
-      opacity: 0.55;
-    }
+    .btn-mini.muted { opacity: 0.55; }
     .wave-track {
       height: 6px;
       background: rgba(255,255,255,0.1);
@@ -246,6 +244,17 @@
       font-weight: 800;
       cursor: pointer;
     }
+    .secondary-btn {
+      width: 100%;
+      background: var(--panel-light);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -256,6 +265,7 @@
         <span class="badge mana">💧 <span id="ui-mana">100</span></span>
         <span class="badge gold">🪙 <span id="ui-coins">0</span></span>
         <span class="badge hp">🌳 <span id="ui-hp">5</span></span>
+        <button class="btn-mini" id="btn-pause">⏸</button>
         <button class="btn-mini" id="btn-audio">🔊</button>
         <button class="btn-mini" id="btn-speed">×1</button>
         <button class="btn-mini" id="btn-lang">EN</button>
@@ -277,6 +287,16 @@
         <button class="dock-btn" id="btn-upgrades">⚡ Прокачка</button>
         <button class="dock-btn" id="btn-restart">↻ Рестарт</button>
       </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="pauseModal">
+    <div class="modal" style="text-align:center;">
+      <div class="modal-title" style="justify-content:center;" id="pauseTitle">⏸ Пауза</div>
+      <p id="pauseDesc" style="margin:2px 0 6px;font-size:13px;color:var(--muted);"></p>
+      <button class="primary-btn" id="btnResume">▶ Продолжить</button>
+      <button class="secondary-btn" id="btnPauseUpgrades">⚡ Прокачка</button>
+      <button class="secondary-btn" id="btnPauseRestart">↻ Рестарт уровня</button>
     </div>
   </div>
 
@@ -308,13 +328,13 @@
     const ROWS = 7;
     const SAVE_KEY = 'nebula_forest_td_save_v1';
 
-    // Встроенный звуковой движок + фоновая музыка (Web Audio API)
     const SoundFX = (() => {
       let ctx = null;
       let masterGain = null;
       let bgmTimer = null;
       let stepIdx = 0;
       let enabled = true;
+      let paused = false;
 
       const bassNotes = [110, 110, 130.81, 98, 87.31, 87.31, 98, 110];
       const padChords = [
@@ -390,7 +410,7 @@
       }
 
       function bgmTick() {
-        if (!enabled || !ctx || ctx.state !== 'running') return;
+        if (!enabled || paused || !ctx || ctx.state !== 'running') return;
         const bFreq = bassNotes[stepIdx % bassNotes.length];
         playTone(bFreq, bFreq * 0.98, 0.34, 'triangle', 0.11);
 
@@ -421,6 +441,7 @@
 
       return {
         unlockAndStart() { startBgm(); },
+        setPaused(p) { paused = !!p; },
         toggle() { setEnabled(!enabled); return enabled; },
         isEnabled() { return enabled; },
         click() { playTone(540, 720, 0.065, 'sine', 0.16); },
@@ -480,6 +501,9 @@
         restart: '↻ Рестарт',
         upgTitle: 'Прокачка • Nebula',
         startBattle: '▶ В бой',
+        pauseTitle: '⏸ Пауза',
+        pauseDesc: 'Игра поставлена на паузу. Нажми «Продолжить», чтобы вернуться в бой.',
+        resumeBtn: '▶ Продолжить',
         lvlShort: 'Ур.',
         evo: (l) => l >= 40 ? 'Эво III' : l >= 25 ? 'Эво II' : l >= 10 ? 'Эво I' : 'База',
         baseMana: 'Старт маны в бою',
@@ -505,6 +529,9 @@
         restart: '↻ Restart',
         upgTitle: 'Upgrades • Nebula',
         startBattle: '▶ Battle',
+        pauseTitle: '⏸ Paused',
+        pauseDesc: 'Game is paused. Tap Resume to continue battling.',
+        resumeBtn: '▶ Resume',
         lvlShort: 'Lv.',
         evo: (l) => l >= 40 ? 'Evo III' : l >= 25 ? 'Evo II' : l >= 10 ? 'Evo I' : 'Base',
         baseMana: 'Start Mana',
@@ -603,6 +630,7 @@
       save: loadSave(),
       time: 0,
       speed: 1,
+      paused: false,
       selectedUnitId: 'archer',
       shovelMode: false,
       hoverCell: null,
@@ -670,43 +698,64 @@
     }
 
     function buildWaveQueue(stage, waveIdx) {
-      const isBossStage = stage % 10 === 0;
-      const scale = 1 + (stage - 1) * 0.16;
+      const safeStage = Math.max(1, Number(stage) || 1);
+      const safeWave = Math.max(0, Number(waveIdx) || 0);
+      const isBossStage = safeStage % 10 === 0;
+      const scale = 1 + (safeStage - 1) * 0.16;
       const queue = [];
-      const count = 6 + waveIdx * 3 + Math.min(8, stage);
+      const count = 6 + safeWave * 3 + Math.min(8, safeStage);
 
       for (let i = 0; i < count; i++) {
         let pool = ['zombie_walker', 'zombie_runner'];
-        if (stage >= 2) pool.push('zombie_brute');
-        if (stage >= 3) pool.push('zombie_leaper');
-        if (stage >= 4) pool.push('zombie_warlock');
-        const typeId = pool[(i + waveIdx + stage) % pool.length];
-        const tpl = ENEMIES.find(e => e.id === typeId);
+        if (safeStage >= 2) pool.push('zombie_brute');
+        if (safeStage >= 3) pool.push('zombie_leaper');
+        if (safeStage >= 4) pool.push('zombie_warlock');
+        const typeId = pool[(i + safeWave + safeStage) % pool.length];
+        const tpl = ENEMIES.find(e => e.id === typeId) || ENEMIES[0];
+        const hp = Math.max(10, Math.round(tpl.hp * scale));
         queue.push({
           ...tpl,
-          hp: Math.round(tpl.hp * scale),
-          maxHp: Math.round(tpl.hp * scale),
-          dmg: Math.round(tpl.dmg * (1 + (stage - 1) * 0.1)),
-          delay: i === 0 ? 0.8 : (isBossStage && waveIdx === state.totalWaves - 1 ? 1.15 : 1.55)
+          hp,
+          maxHp: hp,
+          dmg: Math.max(1, Math.round(tpl.dmg * (1 + (safeStage - 1) * 0.1))),
+          delay: i === 0 ? 0.8 : (isBossStage && safeWave === state.totalWaves - 1 ? 1.15 : 1.55)
         });
       }
 
-      if (isBossStage && waveIdx === state.totalWaves - 1) {
+      if (isBossStage && safeWave === state.totalWaves - 1) {
         const boss = ENEMIES.find(e => e.isBoss);
+        const bossHp = Math.max(100, Math.round(boss.hp * scale));
         queue.push({
           ...boss,
-          hp: Math.round(boss.hp * scale),
-          maxHp: Math.round(boss.hp * scale),
-          dmg: Math.round(boss.dmg * (1 + (stage - 1) * 0.12)),
+          hp: bossHp,
+          maxHp: bossHp,
+          dmg: Math.max(5, Math.round(boss.dmg * (1 + (safeStage - 1) * 0.12))),
           delay: 2.2
         });
       }
       return queue;
     }
 
+    function setPaused(val, showModal = false) {
+      if (state.ended) return;
+      state.paused = !!val;
+      SoundFX.setPaused(state.paused);
+      const pauseBtn = document.getElementById('btn-pause');
+      pauseBtn.textContent = state.paused ? '▶' : '⏸';
+      pauseBtn.classList.toggle('active', state.paused);
+      const modal = document.getElementById('pauseModal');
+      if (state.paused && showModal) {
+        modal.classList.add('open');
+      } else if (!state.paused) {
+        modal.classList.remove('open');
+      }
+    }
+
     function initBattle() {
       state.ended = false;
       state.won = false;
+      state.paused = false;
+      SoundFX.setPaused(false);
       state.adClaimed = false;
       state.mana = getStartMana();
       state.runCoins = 0;
@@ -729,6 +778,9 @@
       state.shovelMode = false;
       UNITS.forEach(u => { state.cooldowns[u.id] = 0; });
       document.getElementById('btn-shovel').classList.remove('active-shovel');
+      document.getElementById('btn-pause').textContent = '⏸';
+      document.getElementById('btn-pause').classList.remove('active');
+      document.getElementById('pauseModal').classList.remove('open');
       document.getElementById('endModal').classList.remove('open');
       syncStaticLabels();
       syncHUD();
@@ -741,6 +793,11 @@
       document.getElementById('btn-restart').textContent = lang.restart;
       document.getElementById('upgTitle').textContent = lang.upgTitle;
       document.getElementById('btnStartNext').textContent = lang.startBattle;
+      document.getElementById('pauseTitle').textContent = lang.pauseTitle;
+      document.getElementById('pauseDesc').textContent = lang.pauseDesc;
+      document.getElementById('btnResume').textContent = lang.resumeBtn;
+      document.getElementById('btnPauseUpgrades').textContent = lang.upgrades;
+      document.getElementById('btnPauseRestart').textContent = lang.restart;
       document.getElementById('btn-lang').textContent = state.save.lang === 'ru' ? 'EN' : 'RU';
       document.getElementById('btn-audio').textContent = SoundFX.isEnabled() ? '🔊' : '🔇';
       document.getElementById('btn-audio').classList.toggle('muted', !SoundFX.isEnabled());
@@ -781,8 +838,8 @@
       document.getElementById('ui-hp').textContent = `${state.treeHp}/${state.treeMaxHp}`;
       document.getElementById('ui-wave-txt').textContent = lang.wave(state.waveIndex + 1, state.totalWaves);
 
-      const totalApprox = state.totalWaves * 10;
-      const doneApprox = state.waveIndex * 10 + (10 - state.spawnQueue.length);
+      const totalApprox = Math.max(1, state.totalWaves * 10);
+      const doneApprox = state.waveIndex * 10 + Math.max(0, 10 - state.spawnQueue.length);
       const pct = Math.max(0, Math.min(100, (doneApprox / totalApprox) * 100));
       document.getElementById('ui-wave-bar').style.width = `${pct}%`;
 
@@ -897,7 +954,7 @@
 
     canvas.addEventListener('pointerdown', (e) => {
       SoundFX.unlockAndStart();
-      if (state.ended) return;
+      if (state.ended || state.paused) return;
       const pt = pointerToCanvas(e);
       const sx = pt.x;
       const sy = pt.y;
@@ -973,7 +1030,7 @@
     });
 
     function update(dt) {
-      if (state.ended) return;
+      if (state.ended || state.paused || dt <= 0) return;
       const s = dt * state.speed;
       state.time += s;
       if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - s);
@@ -1007,11 +1064,11 @@
         });
       }
 
+      const m = cellMetrics();
       if (state.spawnQueue.length > 0) {
         state.spawnTimer -= s;
         if (state.spawnTimer <= 0) {
           const item = state.spawnQueue.shift();
-          const m = cellMetrics();
           const col = item.isBoss ? 2 : Math.floor(Math.random() * COLS);
           state.enemies.push({
             ...item,
@@ -1026,7 +1083,7 @@
             shake: 0,
             walkPhase: Math.random() * Math.PI * 2
           });
-          state.spawnTimer = state.spawnQueue.length > 0 ? state.spawnQueue[0].delay : 0;
+          state.spawnTimer = state.spawnQueue.length > 0 ? (item.delay || 1.4) : 0;
         }
       } else if (state.enemies.length === 0) {
         if (state.waveIndex + 1 < state.totalWaves) {
@@ -1034,14 +1091,13 @@
           SoundFX.wave();
           addPopup(canvas.width / 2, m.topPad + 28, t().wave(state.waveIndex + 1, state.totalWaves), '#ffd15c');
           state.spawnQueue = buildWaveQueue(state.save.stage, state.waveIndex);
-          state.spawnTimer = 1.8;
+          state.spawnTimer = 1.6;
         } else {
           finishBattle(true);
           return;
         }
       }
 
-      const m = cellMetrics();
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const unit = state.grid[r][c];
@@ -1464,7 +1520,6 @@
       ctx.fill();
     }
 
-    // Современный детализированный зомби в рваной разноцветной одежде
     function drawStyledZombie(en) {
       const p = en.walkPhase;
       const stepL = Math.sin(p) * 5.2;
@@ -1480,13 +1535,11 @@
       ctx.translate(en.x + shakeX, en.y);
       ctx.scale(scale, scale);
 
-      // Тень на земле
       ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
       ctx.beginPath();
       ctx.ellipse(0, 15.5, 13.5, 4.8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Эффект замедления (Ледяная мята)
       if (en.slowTimer > 0) {
         ctx.fillStyle = 'rgba(103, 232, 249, 0.22)';
         ctx.strokeStyle = '#67e8f9';
@@ -1497,7 +1550,6 @@
         ctx.stroke();
       }
 
-      // Аура босса
       if (en.isBoss) {
         ctx.strokeStyle = 'rgba(255, 209, 92, 0.5)';
         ctx.lineWidth = 2.2;
@@ -1509,14 +1561,12 @@
       ctx.rotate(sway);
       ctx.translate(0, -bob);
 
-      // Рваные штаны + кеды
       ctx.fillStyle = en.pants;
       ctx.beginPath();
       ctx.roundRect(-7.5, 4, 6.2, 8.5 + stepL * 0.45, 2.5);
       ctx.roundRect(1.3, 4, 6.2, 8.5 + stepR * 0.45, 2.5);
       ctx.fill();
 
-      // Рваный край штанин
       ctx.fillStyle = en.skin;
       ctx.beginPath();
       ctx.moveTo(-7.5, 11.5 + stepL * 0.45);
@@ -1526,7 +1576,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Кеды / ботинки с белым носком
       ctx.fillStyle = en.shoe;
       ctx.beginPath();
       ctx.roundRect(-8.2, 11.5 + stepL * 0.55, 7.4, 4.2, 2);
@@ -1536,7 +1585,6 @@
       ctx.fillRect(-4.5, 12 + stepL * 0.55, 3, 2.5);
       ctx.fillRect(4.5, 12 + stepR * 0.55, 3, 2.5);
 
-      // Руки в рукавах + кисти зомби
       ctx.strokeStyle = en.shirt;
       ctx.lineWidth = 4.5;
       ctx.lineCap = 'round';
@@ -1553,13 +1601,11 @@
       ctx.arc(13, 5.2 + armR * 0.55, 3.1, 0, Math.PI * 2);
       ctx.fill();
 
-      // Торс — рваная разноцветная футболка/худи
       ctx.fillStyle = en.shirt;
       ctx.beginPath();
       ctx.roundRect(-9.2, -5.5, 18.4, 10.5, 4);
       ctx.fill();
 
-      // Зубчатый рваный подол футболки + принт-молния/полоса
       ctx.fillStyle = '#fde047';
       ctx.fillRect(-4.5, -3.2, 9, 2);
 
@@ -1577,7 +1623,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Посох шамана
       if (en.acc === 'totem_staff') {
         ctx.strokeStyle = '#d97706';
         ctx.lineWidth = 2.6;
@@ -1591,14 +1636,12 @@
         ctx.fill();
       }
 
-      // Голова зомби
       const hy = -12.5;
       ctx.fillStyle = en.skin;
       ctx.beginPath();
       ctx.arc(0, hy, 8.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Уши и шрам/царапина
       ctx.beginPath();
       ctx.arc(-9, hy + 0.5, 2.4, 0, Math.PI * 2);
       ctx.arc(9, hy + 0.5, 2.4, 0, Math.PI * 2);
@@ -1611,7 +1654,6 @@
       ctx.lineTo(6.5, hy - 2.5);
       ctx.stroke();
 
-      // Головные уборы и причёски
       if (en.acc === 'cap_red') {
         ctx.fillStyle = '#ef4444';
         ctx.beginPath();
@@ -1650,7 +1692,6 @@
         ctx.fill();
       }
 
-      // Глаза с белкам и яркими зрачками
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
       ctx.arc(-3.4, hy + 0.5, 2.8, 0, Math.PI * 2);
@@ -1663,7 +1704,6 @@
       ctx.arc(3.6, hy + 0.7, 1.4, 0, Math.PI * 2);
       ctx.fill();
 
-      // Рот с зубами
       ctx.fillStyle = '#271216';
       ctx.beginPath();
       ctx.roundRect(-3.8, hy + 4.2, 7.6, 3.2, 1.2);
@@ -1672,7 +1712,6 @@
       ctx.fillRect(-2.4, hy + 4.4, 1.5, 1.5);
       ctx.fillRect(0.9, hy + 4.4, 1.5, 1.5);
 
-      // Белая вспышка при получении урона
       if (en.hitFlash > 0) {
         ctx.fillStyle = `rgba(255, 255, 255, ${en.hitFlash * 5})`;
         ctx.beginPath();
@@ -1682,7 +1721,6 @@
 
       ctx.restore();
 
-      // Шкала здоровья над зомби
       const bw = en.isBoss ? 52 : 30;
       const hpFrac = Math.max(0, en.hp / en.maxHp);
       const barY = en.y - en.radius - 11;
@@ -1818,6 +1856,9 @@
     function finishBattle(won) {
       state.ended = true;
       state.won = won;
+      state.paused = false;
+      SoundFX.setPaused(false);
+      document.getElementById('pauseModal').classList.remove('open');
       if (won) SoundFX.win();
       else SoundFX.lose();
 
@@ -1921,6 +1962,32 @@
       });
     }
 
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      SoundFX.unlockAndStart();
+      SoundFX.click();
+      setPaused(!state.paused, !state.paused);
+    });
+
+    document.getElementById('btnResume').addEventListener('click', () => {
+      SoundFX.unlockAndStart();
+      SoundFX.click();
+      setPaused(false, false);
+    });
+
+    document.getElementById('btnPauseUpgrades').addEventListener('click', () => {
+      SoundFX.unlockAndStart();
+      SoundFX.click();
+      document.getElementById('pauseModal').classList.remove('open');
+      renderUpgradesModal();
+      document.getElementById('upgModal').classList.add('open');
+    });
+
+    document.getElementById('btnPauseRestart').addEventListener('click', () => {
+      SoundFX.unlockAndStart();
+      SoundFX.click();
+      initBattle();
+    });
+
     document.getElementById('btn-audio').addEventListener('click', () => {
       const on = SoundFX.toggle();
       if (on) SoundFX.click();
@@ -1955,6 +2022,7 @@
     document.getElementById('btn-upgrades').addEventListener('click', () => {
       SoundFX.unlockAndStart();
       SoundFX.click();
+      setPaused(true, false);
       renderUpgradesModal();
       document.getElementById('upgModal').classList.add('open');
     });
@@ -1996,9 +2064,15 @@
     });
 
     let lastTime = performance.now();
+
+    document.addEventListener('visibilitychange', () => {
+      lastTime = performance.now();
+    });
+
     function loop(now) {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const rawDt = (now - lastTime) / 1000;
       lastTime = now;
+      const dt = Math.min(0.033, Math.max(0, rawDt));
       update(dt);
       draw();
       requestAnimationFrame(loop);
