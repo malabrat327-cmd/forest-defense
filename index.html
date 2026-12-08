@@ -6,10 +6,11 @@
   <title>Лесная застава: Магический сад — Nebula</title>
   <style>
     :root {
-      --bg-dark: #0c1d15;
-      --panel: #152e22;
-      --panel-light: #204433;
+      --bg-dark: #07140e;
+      --panel: rgba(18, 44, 32, 0.9);
+      --panel-light: rgba(34, 78, 57, 0.92);
       --accent: #6ee76b;
+      --accent-2: #38bdf8;
       --gold: #ffd15c;
       --mana: #49d8ff;
       --danger: #ff5e6c;
@@ -19,7 +20,10 @@
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
-      background: #07110c;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(110, 231, 107, 0.14), transparent 45%),
+        #050d09;
       color: var(--text);
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       display: flex;
@@ -28,22 +32,69 @@
       min-height: 100dvh;
       overflow: hidden;
     }
+
+    @keyframes borderFlow {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    @keyframes cardPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(110, 231, 107, 0.45), 0 6px 14px rgba(0,0,0,0.45); }
+      50% { box-shadow: 0 0 14px 2px rgba(73, 216, 255, 0.35), 0 8px 18px rgba(0,0,0,0.55); }
+    }
+
+    @keyframes floatIcon {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-2.5px) scale(1.05); }
+    }
+
+    @keyframes spinSnow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes shroomBreathe {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.07, 0.95) rotate(-2deg); }
+    }
+
+    @keyframes bowDraw {
+      0%, 100% { transform: translateX(0px) rotate(0deg); }
+      50% { transform: translateX(1.5px) rotate(-3deg); }
+    }
+
     .app {
       width: 100%;
       max-width: 440px;
       height: 100dvh;
       max-height: 880px;
-      background: linear-gradient(180deg, #122c1e 0%, #0b1b13 100%);
+      background: linear-gradient(180deg, #102a1d 0%, #091811 100%);
       display: flex;
       flex-direction: column;
-      border-left: 1px solid rgba(110,231,107,0.16);
-      border-right: 1px solid rgba(110,231,107,0.16);
       position: relative;
+      border-radius: 20px;
+      padding: 2px;
+      background-image: linear-gradient(135deg, rgba(110,231,107,0.55), rgba(56,189,248,0.45), rgba(255,209,92,0.4), rgba(110,231,107,0.55));
+      background-size: 300% 300%;
+      animation: borderFlow 8s ease infinite;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75);
     }
+
+    .app-inner {
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(180deg, #112c1e 0%, #091710 100%);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
     .top-bar {
-      padding: 8px 10px;
-      background: rgba(12, 29, 21, 0.96);
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 8px 9px;
+      background: linear-gradient(180deg, rgba(16, 40, 28, 0.98), rgba(11, 27, 19, 0.96));
+      border-bottom: 1px solid rgba(110, 231, 107, 0.22);
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -56,48 +107,62 @@
       gap: 4px;
     }
     .badge {
-      background: var(--panel);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(28, 65, 47, 0.9), rgba(16, 39, 28, 0.95));
+      border: 1px solid rgba(110, 231, 107, 0.24);
+      border-radius: 11px 6px 11px 6px;
       padding: 4px 6px;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       display: inline-flex;
       align-items: center;
       gap: 3px;
       white-space: nowrap;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 6px rgba(0,0,0,0.35);
     }
-    .badge.mana { color: var(--mana); }
-    .badge.gold { color: var(--gold); }
-    .badge.hp { color: var(--danger); }
+    .badge.mana { color: var(--mana); border-color: rgba(73, 216, 255, 0.35); }
+    .badge.gold { color: var(--gold); border-color: rgba(255, 209, 92, 0.35); }
+    .badge.hp { color: var(--danger); border-color: rgba(255, 94, 108, 0.35); }
+
     .btn-mini {
-      background: var(--panel-light);
+      background: linear-gradient(180deg, #2b5c44, #193829);
       color: var(--text);
-      border: 1px solid rgba(255,255,255,0.15);
-      border-radius: 9px;
-      padding: 5px 7px;
+      border: 1px solid rgba(110, 231, 107, 0.35);
+      border-bottom: 3px solid #0d1f16;
+      border-radius: 10px 6px 10px 6px;
+      padding: 4px 7px;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+    .btn-mini:active {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
     }
     .btn-mini.active {
-      background: var(--accent);
-      color: #092011;
-      border-color: var(--accent);
+      background: linear-gradient(180deg, #86ef84, #45c443);
+      color: #07200b;
+      border-color: #bbf7d0;
+      box-shadow: 0 0 10px rgba(110, 231, 107, 0.45);
     }
     .btn-mini.muted { opacity: 0.55; }
+
     .wave-track {
-      height: 6px;
-      background: rgba(255,255,255,0.1);
+      height: 8px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(110, 231, 107, 0.22);
       border-radius: 99px;
       overflow: hidden;
+      padding: 1px;
     }
     .wave-fill {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, var(--accent), var(--gold));
+      background: linear-gradient(90deg, #38bdf8, #6ee76b, #ffd15c);
+      border-radius: 99px;
       transition: width 0.2s linear;
     }
+
     .stage-wrap {
       flex: 1;
       position: relative;
@@ -111,17 +176,19 @@
       width: 100%;
       height: 100%;
       max-width: 420px;
-      border-radius: 14px;
-      box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+      border-radius: 16px;
+      border: 1px solid rgba(110, 231, 107, 0.28);
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45), 0 12px 30px rgba(0,0,0,0.65);
       touch-action: none;
     }
+
     .bottom-dock {
-      background: rgba(11, 26, 18, 0.97);
-      border-top: 1px solid rgba(110,231,107,0.16);
-      padding: 6px 8px 10px;
+      background: linear-gradient(180deg, rgba(14, 34, 24, 0.98), rgba(8, 20, 14, 0.99));
+      border-top: 1px solid rgba(110,231,107,0.25);
+      padding: 7px 8px 10px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
       z-index: 5;
     }
     .cards-grid {
@@ -130,9 +197,9 @@
       gap: 5px;
     }
     .unit-card {
-      background: var(--panel);
-      border: 2px solid rgba(255,255,255,0.12);
-      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(24, 56, 40, 0.95), rgba(13, 32, 23, 0.98));
+      border: 1.5px solid rgba(110, 231, 107, 0.25);
+      border-radius: 13px 6px 13px 6px;
       padding: 4px 2px;
       display: flex;
       flex-direction: column;
@@ -141,46 +208,86 @@
       cursor: pointer;
       position: relative;
       overflow: hidden;
-      min-height: 58px;
-      transition: transform 0.08s ease, border-color 0.12s ease;
+      min-height: 62px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+      transition: transform 0.1s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+    .unit-card:active {
+      transform: scale(0.95);
     }
     .unit-card.selected {
-      border-color: var(--accent);
-      background: #1f4b35;
+      border-color: #86ef84;
+      background: linear-gradient(180deg, rgba(46, 104, 72, 0.98), rgba(20, 52, 35, 0.98));
       transform: translateY(-2px);
+      animation: cardPulse 2.2s infinite ease-in-out;
     }
     .unit-card.disabled { opacity: 0.48; }
-    .unit-icon { font-size: 19px; line-height: 1.1; }
-    .unit-cost { font-size: 11px; font-weight: 800; color: var(--mana); }
-    .unit-lvl { font-size: 9px; color: var(--gold); font-weight: 700; }
+
+    .unit-icon {
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+    .anim-firefly svg { animation: floatIcon 2.1s ease-in-out infinite; }
+    .anim-archer svg { animation: bowDraw 1.6s ease-in-out infinite; }
+    .anim-golem svg { animation: floatIcon 2.8s ease-in-out infinite; }
+    .anim-mint svg { animation: spinSnow 6s linear infinite; }
+    .anim-spore svg { animation: shroomBreathe 2.2s ease-in-out infinite; }
+    .anim-lotus svg { animation: floatIcon 2.5s ease-in-out infinite; }
+
+    .unit-cost { font-size: 11px; font-weight: 900; color: var(--mana); letter-spacing: 0.2px; }
+    .unit-lvl { font-size: 9px; color: var(--gold); font-weight: 800; }
     .cd-mask {
       position: absolute;
       left: 0; right: 0; bottom: 0;
-      background: rgba(0, 0, 0, 0.62);
+      background: rgba(0, 0, 0, 0.65);
       pointer-events: none;
       transition: height 0.1s linear;
     }
+
     .dock-actions { display: flex; gap: 6px; }
     .dock-btn {
       flex: 1;
-      background: var(--panel);
-      border: 1px solid rgba(255,255,255,0.14);
+      background: linear-gradient(180deg, #27563f, #153124);
+      border: 1px solid rgba(110, 231, 107, 0.35);
+      border-bottom: 3px solid #0a1811;
       color: var(--text);
-      border-radius: 10px;
-      padding: 7px 8px;
+      border-radius: 12px 6px 12px 6px;
+      padding: 8px 6px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .dock-btn:hover {
+      border-color: rgba(110, 231, 107, 0.7);
+      box-shadow: 0 0 12px rgba(110, 231, 107, 0.25);
+    }
+    .dock-btn:active {
+      transform: translateY(2px);
+      border-bottom-width: 1px;
     }
     .dock-btn.active-shovel {
-      background: #66252c;
+      background: linear-gradient(180deg, #882834, #4d141b);
       border-color: var(--danger);
+      border-bottom-color: #2b090e;
       color: #ffd6da;
+      box-shadow: 0 0 14px rgba(255, 94, 108, 0.4);
     }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(4, 12, 8, 0.84);
+      background: rgba(3, 10, 6, 0.85);
+      backdrop-filter: blur(4px);
       display: none;
       justify-content: center;
       align-items: center;
@@ -192,14 +299,15 @@
       width: 100%;
       max-width: 410px;
       max-height: 86dvh;
-      background: #142c20;
-      border: 1px solid rgba(110,231,107,0.28);
-      border-radius: 16px;
+      background: linear-gradient(180deg, #163325, #0d2017);
+      border: 1.5px solid rgba(110,231,107,0.45);
+      border-radius: 18px 8px 18px 8px;
       padding: 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
       overflow-y: auto;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.75), 0 0 20px rgba(110,231,107,0.16);
     }
     .modal-title {
       font-size: 17px;
@@ -209,9 +317,9 @@
       align-items: center;
     }
     .upg-item {
-      background: var(--panel);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 12px;
+      background: rgba(20, 46, 33, 0.9);
+      border: 1px solid rgba(110,231,107,0.18);
+      border-radius: 12px 6px 12px 6px;
       padding: 9px 10px;
       display: flex;
       justify-content: space-between;
@@ -219,73 +327,84 @@
       gap: 8px;
     }
     .upg-meta { display: flex; flex-direction: column; gap: 2px; }
-    .upg-name { font-size: 13px; font-weight: 700; }
+    .upg-name { font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
     .upg-sub { font-size: 11px; color: var(--muted); }
     .buy-btn {
-      background: linear-gradient(180deg, #ffd966, #e6a822);
+      background: linear-gradient(180deg, #ffe07d, #e09f1d);
       color: #1a1202;
-      border: none;
-      border-radius: 10px;
+      border: 1px solid #fff3b0;
+      border-bottom: 3px solid #966509;
+      border-radius: 10px 6px 10px 6px;
       padding: 7px 10px;
       font-size: 12px;
-      font-weight: 800;
+      font-weight: 900;
       cursor: pointer;
       white-space: nowrap;
+      transition: transform 0.08s ease;
     }
+    .buy-btn:active:not(:disabled) { transform: translateY(2px); }
     .buy-btn:disabled { opacity: 0.38; cursor: not-allowed; }
     .primary-btn {
       width: 100%;
-      background: linear-gradient(180deg, #7ef27b, #45c443);
+      background: linear-gradient(180deg, #86f584, #3ec23c);
       color: #07200b;
-      border: none;
-      border-radius: 12px;
+      border: 1px solid #bbf7d0;
+      border-bottom: 3px solid #227821;
+      border-radius: 12px 6px 12px 6px;
       padding: 11px;
       font-size: 14px;
-      font-weight: 800;
+      font-weight: 900;
       cursor: pointer;
+      transition: transform 0.08s ease;
     }
+    .primary-btn:active { transform: translateY(2px); }
     .secondary-btn {
       width: 100%;
-      background: var(--panel-light);
+      background: linear-gradient(180deg, #285741, #173427);
       color: var(--text);
-      border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 12px;
+      border: 1px solid rgba(110,231,107,0.3);
+      border-bottom: 3px solid #0b1a13;
+      border-radius: 12px 6px 12px 6px;
       padding: 10px;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
+      transition: transform 0.08s ease;
     }
+    .secondary-btn:active { transform: translateY(2px); }
   </style>
 </head>
 <body>
   <div class="app">
-    <div class="top-bar">
-      <div class="row">
-        <span class="badge" id="ui-stage">Ур. 1</span>
-        <span class="badge mana">💧 <span id="ui-mana">100</span></span>
-        <span class="badge gold">🪙 <span id="ui-coins">0</span></span>
-        <span class="badge hp">🌳 <span id="ui-hp">5</span></span>
-        <button class="btn-mini" id="btn-pause">⏸</button>
-        <button class="btn-mini" id="btn-audio">🔊</button>
-        <button class="btn-mini" id="btn-speed">×1</button>
-        <button class="btn-mini" id="btn-lang">EN</button>
+    <div class="app-inner">
+      <div class="top-bar">
+        <div class="row">
+          <span class="badge" id="ui-stage">Ур. 1</span>
+          <span class="badge mana">💧 <span id="ui-mana">100</span></span>
+          <span class="badge gold">🪙 <span id="ui-coins">0</span></span>
+          <span class="badge hp">🌳 <span id="ui-hp">5</span></span>
+          <button class="btn-mini" id="btn-pause">⏸</button>
+          <button class="btn-mini" id="btn-audio">🔊</button>
+          <button class="btn-mini" id="btn-speed">×1</button>
+          <button class="btn-mini" id="btn-lang">EN</button>
+        </div>
+        <div class="row">
+          <div class="wave-track" style="flex:1;"><div class="wave-fill" id="ui-wave-bar"></div></div>
+          <span style="font-size:11px;font-weight:800;color:var(--muted);" id="ui-wave-txt">Волна 1/3</span>
+        </div>
       </div>
-      <div class="row">
-        <div class="wave-track" style="flex:1;"><div class="wave-fill" id="ui-wave-bar"></div></div>
-        <span style="font-size:11px;font-weight:700;color:var(--muted);" id="ui-wave-txt">Волна 1/3</span>
+
+      <div class="stage-wrap">
+        <canvas id="gameCanvas" width="420" height="650"></canvas>
       </div>
-    </div>
 
-    <div class="stage-wrap">
-      <canvas id="gameCanvas" width="420" height="650"></canvas>
-    </div>
-
-    <div class="bottom-dock">
-      <div class="cards-grid" id="cardsGrid"></div>
-      <div class="dock-actions">
-        <button class="dock-btn" id="btn-shovel">🪴 Убрать</button>
-        <button class="dock-btn" id="btn-upgrades">⚡ Прокачка</button>
-        <button class="dock-btn" id="btn-restart">↻ Рестарт</button>
+      <div class="bottom-dock">
+        <div class="cards-grid" id="cardsGrid"></div>
+        <div class="dock-actions">
+          <button class="dock-btn" id="btn-shovel"><span id="shovelSvg"></span><span id="shovelTxt">Убрать</span></button>
+          <button class="dock-btn" id="btn-upgrades">⚡ <span id="upgTxt">Прокачка</span></button>
+          <button class="dock-btn" id="btn-restart">↻ <span id="rstTxt">Рестарт</span></button>
+        </div>
       </div>
     </div>
   </div>
@@ -327,6 +446,58 @@
     const COLS = 5;
     const ROWS = 7;
     const SAVE_KEY = 'nebula_forest_td_save_v1';
+
+    const SVG_ICONS = {
+      firefly: `<svg viewBox="0 0 32 32" width="26" height="26">
+        <circle cx="16" cy="17" r="10" fill="rgba(73,216,255,0.22)"/>
+        <ellipse cx="10" cy="12" rx="5" ry="3" transform="rotate(-25 10 12)" fill="#bae6fd" opacity="0.85"/>
+        <ellipse cx="22" cy="12" rx="5" ry="3" transform="rotate(25 22 12)" fill="#bae6fd" opacity="0.85"/>
+        <circle cx="16" cy="18" r="6.5" fill="#38bdf8"/>
+        <circle cx="16" cy="18" r="3.5" fill="#fef08a"/>
+      </svg>`,
+      archer: `<svg viewBox="0 0 32 32" width="26" height="26">
+        <path d="M9 6 C21 10, 21 22, 9 26" fill="none" stroke="#fbbf24" stroke-width="2.6" stroke-linecap="round"/>
+        <line x1="9" y1="6" x2="9" y2="26" stroke="#e2e8f0" stroke-width="1.2"/>
+        <line x1="6" y1="16" x2="25" y2="16" stroke="#a3e635" stroke-width="2.2" stroke-linecap="round"/>
+        <polygon points="27,16 21,12.5 21,19.5" fill="#6ee76b"/>
+      </svg>`,
+      golem: `<svg viewBox="0 0 32 32" width="26" height="26">
+        <polygon points="7,25 5,13 13,6 22,7 27,15 24,25" fill="#64748b" stroke="#94a3b8" stroke-width="1.5"/>
+        <path d="M9 11 Q16 7 23 11" fill="none" stroke="#6ee76b" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="12.5" cy="16.5" r="1.8" fill="#fef08a"/>
+        <circle cx="19.5" cy="16.5" r="1.8" fill="#fef08a"/>
+      </svg>`,
+      mint: `<svg viewBox="0 0 32 32" width="26" height="26">
+        <g stroke="#67e8f9" stroke-width="2.2" stroke-linecap="round">
+          <line x1="16" y1="4" x2="16" y2="28"/>
+          <line x1="5.6" y1="10" x2="26.4" y2="22"/>
+          <line x1="26.4" y1="10" x2="5.6" y2="22"/>
+          <polyline points="12.5,7.5 16,11 19.5,7.5" fill="none"/>
+          <polyline points="12.5,24.5 16,21 19.5,24.5" fill="none"/>
+          <polyline points="8.5,14 12.5,14 11,10" fill="none"/>
+          <polyline points="23.5,18 19.5,18 21,22" fill="none"/>
+        </g>
+        <circle cx="16" cy="16" r="3" fill="#e0f2fe"/>
+      </svg>`,
+      spore: `<svg viewBox="0 0 32 32" width="26" height="26">
+        <rect x="12.5" y="16" width="7" height="10" rx="3" fill="#fef3c7"/>
+        <path d="M5 17 C5 8, 27 8, 27 17 Z" fill="#e879f9" stroke="#f5d0fe" stroke-width="1.3"/>
+        <circle cx="11.5" cy="13" r="2.2" fill="#fef08a"/>
+        <circle cx="17.5" cy="11.5" r="1.8" fill="#fef08a"/>
+        <circle cx="21.5" cy="14.5" r="2" fill="#fef08a"/>
+      </svg>`,
+      lotus: `<svg viewBox="0 0 32 32" width="26" height="26">
+        <path d="M16 24 C10 21, 7 15, 10 9 C13 12, 15 16, 16 24 Z" fill="#f472b6"/>
+        <path d="M16 24 C22 21, 25 15, 22 9 C19 12, 17 16, 16 24 Z" fill="#ec4899"/>
+        <path d="M16 24 C12 18, 13 11, 16 7 C19 11, 20 18, 16 24 Z" fill="#fbcfe8"/>
+        <circle cx="16" cy="17" r="3.4" fill="#fde047"/>
+      </svg>`,
+      shovel: `<svg viewBox="0 0 24 24" width="15" height="15">
+        <path d="M14 4 L20 10 L17 13 L11 7 Z" fill="#fb7185"/>
+        <line x1="12.5" y1="11.5" x2="5" y2="19" stroke="#fcd34d" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="5" cy="19" r="2.2" fill="#ff5e6c"/>
+      </svg>`
+    };
 
     const SoundFX = (() => {
       let ctx = null;
@@ -496,9 +667,9 @@
       ru: {
         stage: (n) => `Ур. ${n}`,
         wave: (w, total) => `Волна ${w}/${total}`,
-        shovel: '🪴 Убрать',
-        upgrades: '⚡ Прокачка',
-        restart: '↻ Рестарт',
+        shovel: 'Убрать',
+        upgrades: 'Прокачка',
+        restart: 'Рестарт',
         upgTitle: 'Прокачка • Nebula',
         startBattle: '▶ В бой',
         pauseTitle: '⏸ Пауза',
@@ -524,9 +695,9 @@
       en: {
         stage: (n) => `St. ${n}`,
         wave: (w, total) => `Wave ${w}/${total}`,
-        shovel: '🪴 Remove',
-        upgrades: '⚡ Upgrades',
-        restart: '↻ Restart',
+        shovel: 'Remove',
+        upgrades: 'Upgrades',
+        restart: 'Restart',
         upgTitle: 'Upgrades • Nebula',
         startBattle: '▶ Battle',
         pauseTitle: '⏸ Paused',
@@ -552,12 +723,12 @@
     };
 
     const UNITS = [
-      { id: 'firefly', icon: '✨', ru: 'Светлячок-росинка', en: 'Dew Firefly', cost: 50, cd: 5.0, baseCost: 50, role: 'mana', genInterval: 8.0, manaAmt: 25 },
-      { id: 'archer', icon: '🌰', ru: 'Желудёвый стрелок', en: 'Acorn Archer', cost: 100, cd: 5.0, baseCost: 50, role: 'shoot', atkInterval: 1.35, dmg: 26, projColor: '#b8f264' },
-      { id: 'golem', icon: '🪨', ru: 'Моховой голем', en: 'Moss Golem', cost: 50, cd: 14.0, baseCost: 55, role: 'tank', hp: 320, thorns: 12 },
-      { id: 'mint', icon: '❄️', ru: 'Ледяная мята', en: 'Frost Mint', cost: 150, cd: 7.0, baseCost: 70, role: 'frost', atkInterval: 1.65, dmg: 18, slow: 0.4, projColor: '#67e8f9' },
-      { id: 'spore', icon: '🍄', ru: 'Споровый гриб', en: 'Spore Bomber', cost: 175, cd: 8.0, baseCost: 85, role: 'aoe', atkInterval: 2.3, dmg: 38, radius: 1.25, projColor: '#d977ff' },
-      { id: 'lotus', icon: '🪷', ru: 'Солнечный лотос', en: 'Sun Lotus', cost: 250, cd: 13.0, baseCost: 100, role: 'laser', chargeTime: 3.4, dmg: 135 }
+      { id: 'firefly', animClass: 'anim-firefly', ru: 'Светлячок-росинка', en: 'Dew Firefly', cost: 50, cd: 5.0, baseCost: 50, role: 'mana', genInterval: 8.0, manaAmt: 25 },
+      { id: 'archer', animClass: 'anim-archer', ru: 'Лучник-желудь', en: 'Acorn Archer', cost: 100, cd: 5.0, baseCost: 50, role: 'shoot', atkInterval: 1.35, dmg: 26, projColor: '#b8f264' },
+      { id: 'golem', animClass: 'anim-golem', ru: 'Рунный камень', en: 'Rune Stone', cost: 50, cd: 14.0, baseCost: 55, role: 'tank', hp: 320, thorns: 12 },
+      { id: 'mint', animClass: 'anim-mint', ru: 'Кристалл снежинки', en: 'Frost Crystal', cost: 150, cd: 7.0, baseCost: 70, role: 'frost', atkInterval: 1.65, dmg: 18, slow: 0.4, projColor: '#67e8f9' },
+      { id: 'spore', animClass: 'anim-spore', ru: 'Споровый гриб', en: 'Spore Bomber', cost: 175, cd: 8.0, baseCost: 85, role: 'aoe', atkInterval: 2.3, dmg: 38, radius: 1.25, projColor: '#e879f9' },
+      { id: 'lotus', animClass: 'anim-lotus', ru: 'Солнечный лотос', en: 'Sun Lotus', cost: 250, cd: 13.0, baseCost: 100, role: 'laser', chargeTime: 3.4, dmg: 135 }
     ];
 
     const ENEMIES = [
@@ -788,16 +959,17 @@
 
     function syncStaticLabels() {
       const lang = t();
-      document.getElementById('btn-shovel').textContent = lang.shovel;
-      document.getElementById('btn-upgrades').textContent = lang.upgrades;
-      document.getElementById('btn-restart').textContent = lang.restart;
+      document.getElementById('shovelSvg').innerHTML = SVG_ICONS.shovel;
+      document.getElementById('shovelTxt').textContent = lang.shovel;
+      document.getElementById('upgTxt').textContent = lang.upgrades;
+      document.getElementById('rstTxt').textContent = lang.restart;
       document.getElementById('upgTitle').textContent = lang.upgTitle;
       document.getElementById('btnStartNext').textContent = lang.startBattle;
       document.getElementById('pauseTitle').textContent = lang.pauseTitle;
       document.getElementById('pauseDesc').textContent = lang.pauseDesc;
       document.getElementById('btnResume').textContent = lang.resumeBtn;
-      document.getElementById('btnPauseUpgrades').textContent = lang.upgrades;
-      document.getElementById('btnPauseRestart').textContent = lang.restart;
+      document.getElementById('btnPauseUpgrades').textContent = `⚡ ${lang.upgrades}`;
+      document.getElementById('btnPauseRestart').textContent = `↻ ${lang.restart}`;
       document.getElementById('btn-lang').textContent = state.save.lang === 'ru' ? 'EN' : 'RU';
       document.getElementById('btn-audio').textContent = SoundFX.isEnabled() ? '🔊' : '🔇';
       document.getElementById('btn-audio').classList.toggle('muted', !SoundFX.isEnabled());
@@ -814,7 +986,7 @@
         card.dataset.id = u.id;
         card.innerHTML = `
           <span class="unit-lvl">${t().lvlShort}${lvl}</span>
-          <span class="unit-icon">${u.icon}</span>
+          <span class="unit-icon ${u.animClass}">${SVG_ICONS[u.id] || ''}</span>
           <span class="unit-cost">${u.cost}</span>
           <div class="cd-mask" id="cd-${u.id}" style="height:0%;"></div>
         `;
@@ -1187,8 +1359,8 @@
           if (p.role === 'aoe') {
             const pxRadius = p.radius * m.h;
             state.screenShake = Math.max(state.screenShake, 0.12);
-            addRing(p.x, p.y, pxRadius * 0.85, '#d977ff');
-            spawnBurst(p.x, p.y, '#d977ff', 14);
+            addRing(p.x, p.y, pxRadius * 0.85, '#e879f9');
+            spawnBurst(p.x, p.y, '#e879f9', 14);
             state.enemies.forEach(en => {
               if (Math.hypot(en.x - p.x, en.y - p.y) <= pxRadius) {
                 damageEnemy(en, p.dmg, '#e879f9', true);
@@ -1495,10 +1667,142 @@
         ctx.stroke();
       }
 
-      ctx.font = `${Math.round(Math.min(m.w, m.h) * 0.54)}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(unit.icon, 0, 1);
+      // Кастомная векторная отрисовка защитников на Canvas
+      if (unit.id === 'archer') {
+        // Лук + тетива + стрела
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(0, 2, 12, -Math.PI * 0.75, -Math.PI * 0.25);
+        ctx.stroke();
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-8.5, -6.5);
+        ctx.lineTo(8.5, -6.5);
+        ctx.stroke();
+        ctx.strokeStyle = '#a3e635';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 5);
+        ctx.lineTo(0, -15);
+        ctx.stroke();
+        ctx.fillStyle = '#6ee76b';
+        ctx.beginPath();
+        ctx.moveTo(0, -18);
+        ctx.lineTo(-4, -12);
+        ctx.lineTo(4, -12);
+        ctx.closePath();
+        ctx.fill();
+      } else if (unit.id === 'golem') {
+        // Рунный камень
+        ctx.fillStyle = '#64748b';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-12, 9);
+        ctx.lineTo(-14, -4);
+        ctx.lineTo(-5, -13);
+        ctx.lineTo(7, -12);
+        ctx.lineTo(13, -2);
+        ctx.lineTo(11, 9);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#6ee76b';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-6, -4);
+        ctx.lineTo(0, -8);
+        ctx.lineTo(6, -4);
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(-4.5, 1, 2, 0, Math.PI * 2);
+        ctx.arc(4.5, 1, 2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (unit.id === 'mint') {
+        // Кристалл снежинки
+        ctx.save();
+        ctx.rotate(state.time * 0.9);
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 2.4;
+        for (let a = 0; a < 3; a++) {
+          ctx.save();
+          ctx.rotate((a * Math.PI) / 3);
+          ctx.beginPath();
+          ctx.moveTo(0, -13);
+          ctx.lineTo(0, 13);
+          ctx.moveTo(-3.5, -9);
+          ctx.lineTo(0, -6);
+          ctx.lineTo(3.5, -9);
+          ctx.moveTo(-3.5, 9);
+          ctx.lineTo(0, 6);
+          ctx.lineTo(3.5, 9);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.arc(0, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (unit.id === 'spore') {
+        // Дышащий споровый гриб
+        const breathe = 1 + Math.sin(state.time * 4.5) * 0.06;
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.roundRect(-4.5, 0, 9, 10, 3);
+        ctx.fill();
+        ctx.save();
+        ctx.scale(breathe, 2 - breathe);
+        ctx.fillStyle = '#e879f9';
+        ctx.beginPath();
+        ctx.arc(0, -1, 12.5, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(-5.5, -5.5, 2.2, 0, Math.PI * 2);
+        ctx.arc(1.5, -8, 1.8, 0, Math.PI * 2);
+        ctx.arc(6.5, -4.5, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (unit.id === 'firefly') {
+        // Светлячок-росинка
+        ctx.fillStyle = 'rgba(73, 216, 255, 0.25)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.ellipse(-7, -6, 5, 2.8, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(7, -6, 5, 2.8, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(0, 1, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(0, 1, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Солнечный лотос
+        ctx.fillStyle = '#f472b6';
+        ctx.beginPath();
+        ctx.ellipse(-7, 1, 5.5, 9, -0.45, 0, Math.PI * 2);
+        ctx.ellipse(7, 1, 5.5, 9, 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fbcfe8';
+        ctx.beginPath();
+        ctx.ellipse(0, -2, 5, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       if (unit.hitFlash > 0) {
         ctx.fillStyle = `rgba(255, 255, 255, ${unit.hitFlash * 4.5})`;
@@ -1942,7 +2246,7 @@
         el.className = 'upg-item';
         el.innerHTML = `
           <div class="upg-meta">
-            <span class="upg-name">${u.icon} ${name} • ${lang.lvlShort}${lvl} (${lang.evo(lvl)})</span>
+            <span class="upg-name"><span class="${u.animClass}">${SVG_ICONS[u.id] || ''}</span> ${name} • ${lang.lvlShort}${lvl} (${lang.evo(lvl)})</span>
             <span class="upg-sub">×${statMultiplier(lvl).toFixed(2)} • ${lang.lvlShort}${lvl + 1}: ×${statMultiplier(lvl + 1).toFixed(2)}</span>
           </div>
           <button class="buy-btn" ${state.save.coins < cost ? 'disabled' : ''}>🪙 ${cost}</button>
