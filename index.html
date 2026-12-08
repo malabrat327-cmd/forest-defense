@@ -53,13 +53,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 5px;
     }
     .badge {
       background: var(--panel);
       border: 1px solid rgba(255,255,255,0.1);
       border-radius: 10px;
-      padding: 4px 8px;
+      padding: 4px 7px;
       font-size: 12px;
       font-weight: 700;
       display: inline-flex;
@@ -75,7 +75,7 @@
       color: var(--text);
       border: 1px solid rgba(255,255,255,0.15);
       border-radius: 9px;
-      padding: 5px 8px;
+      padding: 5px 7px;
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
@@ -84,6 +84,9 @@
       background: var(--accent);
       color: #092011;
       border-color: var(--accent);
+    }
+    .btn-mini.muted {
+      opacity: 0.55;
     }
     .wave-track {
       height: 6px;
@@ -253,6 +256,7 @@
         <span class="badge mana">💧 <span id="ui-mana">100</span></span>
         <span class="badge gold">🪙 <span id="ui-coins">0</span></span>
         <span class="badge hp">🌳 <span id="ui-hp">5</span></span>
+        <button class="btn-mini" id="btn-audio">🔊</button>
         <button class="btn-mini" id="btn-speed">×1</button>
         <button class="btn-mini" id="btn-lang">EN</button>
       </div>
@@ -303,6 +307,169 @@
     const COLS = 5;
     const ROWS = 7;
     const SAVE_KEY = 'nebula_forest_td_save_v1';
+
+    // Встроенный звуковой движок + фоновая музыка (Web Audio API)
+    const SoundFX = (() => {
+      let ctx = null;
+      let masterGain = null;
+      let bgmTimer = null;
+      let stepIdx = 0;
+      let enabled = true;
+
+      const bassNotes = [110, 110, 130.81, 98, 87.31, 87.31, 98, 110];
+      const padChords = [
+        [220, 261.63, 329.63],
+        [220, 261.63, 329.63],
+        [196, 246.94, 293.66],
+        [174.61, 220, 261.63]
+      ];
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          ctx = new AudioCtx();
+          masterGain = ctx.createGain();
+          masterGain.gain.value = enabled ? 0.32 : 0;
+          masterGain.connect(ctx.destination);
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, endFreq, dur, type = 'sine', vol = 0.22, delay = 0) {
+        if (!enabled) return;
+        const c = ensureCtx();
+        if (!c || !masterGain) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq && endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+        }
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + Math.min(0.02, dur * 0.2));
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      function playNoise(dur, filterFreq = 900, vol = 0.14) {
+        if (!enabled) return;
+        const c = ensureCtx();
+        if (!c || !masterGain) return;
+        const len = Math.max(1, Math.floor(c.sampleRate * dur));
+        const buf = c.createBuffer(1, len, c.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+        const src = c.createBufferSource();
+        src.buffer = buf;
+
+        const filter = c.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = filterFreq;
+        filter.Q.value = 1.4;
+
+        const gain = c.createGain();
+        const now = c.currentTime;
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+        src.start(now);
+        src.stop(now + dur + 0.02);
+      }
+
+      function bgmTick() {
+        if (!enabled || !ctx || ctx.state !== 'running') return;
+        const bFreq = bassNotes[stepIdx % bassNotes.length];
+        playTone(bFreq, bFreq * 0.98, 0.34, 'triangle', 0.11);
+
+        if (stepIdx % 2 === 0) {
+          const chord = padChords[Math.floor(stepIdx / 2) % padChords.length];
+          chord.forEach((n, idx) => {
+            playTone(n, n, 0.65, 'sine', 0.032, idx * 0.03);
+          });
+        }
+        stepIdx += 1;
+      }
+
+      function startBgm() {
+        if (!enabled) return;
+        ensureCtx();
+        if (!bgmTimer) {
+          bgmTimer = setInterval(bgmTick, 420);
+        }
+      }
+
+      function setEnabled(val) {
+        enabled = val;
+        if (masterGain && ctx) {
+          masterGain.gain.setTargetAtTime(enabled ? 0.32 : 0, ctx.currentTime, 0.05);
+        }
+        if (enabled) startBgm();
+      }
+
+      return {
+        unlockAndStart() { startBgm(); },
+        toggle() { setEnabled(!enabled); return enabled; },
+        isEnabled() { return enabled; },
+        click() { playTone(540, 720, 0.065, 'sine', 0.16); },
+        place() { playTone(280, 520, 0.12, 'triangle', 0.22); },
+        pickup(isCoin) {
+          if (isCoin) {
+            playTone(880, 1180, 0.08, 'sine', 0.18);
+            playTone(1320, 1560, 0.11, 'sine', 0.15, 0.06);
+          } else {
+            playTone(620, 940, 0.11, 'sine', 0.17);
+          }
+        },
+        shoot(role) {
+          if (role === 'frost') {
+            playTone(980, 620, 0.11, 'sine', 0.14);
+          } else if (role === 'aoe') {
+            playTone(210, 95, 0.16, 'sawtooth', 0.15);
+            playNoise(0.14, 700, 0.12);
+          } else if (role === 'laser') {
+            playTone(440, 1320, 0.24, 'sawtooth', 0.2);
+            playNoise(0.22, 1600, 0.14);
+          } else {
+            playTone(460, 240, 0.085, 'square', 0.1);
+          }
+        },
+        kill(isBoss) {
+          if (isBoss) {
+            playTone(190, 75, 0.35, 'sawtooth', 0.26);
+            playTone(520, 780, 0.22, 'triangle', 0.2, 0.12);
+          } else {
+            playTone(340, 140, 0.12, 'triangle', 0.16);
+          }
+        },
+        wave() {
+          playTone(146.83, 220, 0.28, 'sawtooth', 0.16);
+          playTone(220, 293.66, 0.32, 'triangle', 0.14, 0.12);
+        },
+        win() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => {
+            playTone(n, n, 0.22, 'triangle', 0.2, i * 0.11);
+          });
+        },
+        lose() {
+          [392, 349.23, 311.13, 261.63].forEach((n, i) => {
+            playTone(n, n * 0.94, 0.24, 'sawtooth', 0.16, i * 0.13);
+          });
+        }
+      };
+    })();
 
     const I18N = {
       ru: {
@@ -367,12 +534,36 @@
     ];
 
     const ENEMIES = [
-      { id: 'zombie_walker', ru: 'Лесной зомби', en: 'Forest Zombie', hp: 85, speed: 0.34, dmg: 14, coins: 7, radius: 16 },
-      { id: 'zombie_runner', ru: 'Зомби-бегун', en: 'Zombie Runner', hp: 55, speed: 0.68, dmg: 12, coins: 9, radius: 15 },
-      { id: 'zombie_brute', ru: 'Зомби-громила', en: 'Zombie Brute', hp: 230, speed: 0.25, dmg: 22, coins: 18, radius: 19 },
-      { id: 'zombie_leaper', ru: 'Зомби-прыгун', en: 'Zombie Leaper', hp: 95, speed: 0.46, dmg: 18, coins: 22, radius: 16, canJump: true },
-      { id: 'zombie_warlock', ru: 'Зомби-колдун', en: 'Zombie Warlock', hp: 130, speed: 0.30, dmg: 16, coins: 32, radius: 17, buffTimer: 4.0 },
-      { id: 'zombie_boss', ru: 'Зомби-Древень', en: 'Zombie Stump Lord', hp: 980, speed: 0.18, dmg: 45, coins: 260, radius: 27, isBoss: true }
+      {
+        id: 'zombie_walker', ru: 'Уличный зомби', en: 'Street Zombie',
+        hp: 85, speed: 0.34, dmg: 14, coins: 7, radius: 17,
+        skin: '#86cf6a', shirt: '#ff5d73', pants: '#2563eb', shoe: '#f8fafc', acc: 'cap_red'
+      },
+      {
+        id: 'zombie_runner', ru: 'Зомби-скейтер', en: 'Skater Zombie',
+        hp: 55, speed: 0.68, dmg: 12, coins: 9, radius: 16,
+        skin: '#7be078', shirt: '#06b6d4', pants: '#1e293b', shoe: '#facc15', acc: 'bandana_cyan'
+      },
+      {
+        id: 'zombie_brute', ru: 'Зомби-качок', en: 'Brawler Zombie',
+        hp: 230, speed: 0.25, dmg: 22, coins: 18, radius: 20,
+        skin: '#6ab362', shirt: '#f97316', pants: '#7c2d12', shoe: '#ef4444', acc: 'mohawk_pink'
+      },
+      {
+        id: 'zombie_leaper', ru: 'Зомби-паркурщик', en: 'Parkour Zombie',
+        hp: 95, speed: 0.46, dmg: 18, coins: 22, radius: 17, canJump: true,
+        skin: '#93e05c', shirt: '#a855f7', pants: '#14b8a6', shoe: '#fb7185', acc: 'headband_lime'
+      },
+      {
+        id: 'zombie_warlock', ru: 'Зомби-шаман', en: 'Hex Zombie',
+        hp: 130, speed: 0.30, dmg: 16, coins: 32, radius: 18, buffTimer: 4.0,
+        skin: '#7bc48a', shirt: '#ec4899', pants: '#312e81', shoe: '#38bdf8', acc: 'totem_staff'
+      },
+      {
+        id: 'zombie_boss', ru: 'Король Зомби-Древень', en: 'Zombie Stump King',
+        hp: 980, speed: 0.18, dmg: 45, coins: 260, radius: 28, isBoss: true,
+        skin: '#64a858', shirt: '#e11d48', pants: '#1d4ed8', shoe: '#fde047', acc: 'royal_crown'
+      }
     ];
 
     function loadSave() {
@@ -551,6 +742,8 @@
       document.getElementById('upgTitle').textContent = lang.upgTitle;
       document.getElementById('btnStartNext').textContent = lang.startBattle;
       document.getElementById('btn-lang').textContent = state.save.lang === 'ru' ? 'EN' : 'RU';
+      document.getElementById('btn-audio').textContent = SoundFX.isEnabled() ? '🔊' : '🔇';
+      document.getElementById('btn-audio').classList.toggle('muted', !SoundFX.isEnabled());
       renderCards();
     }
 
@@ -569,6 +762,8 @@
           <div class="cd-mask" id="cd-${u.id}" style="height:0%;"></div>
         `;
         card.addEventListener('click', () => {
+          SoundFX.unlockAndStart();
+          SoundFX.click();
           state.shovelMode = false;
           state.selectedUnitId = u.id;
           document.getElementById('btn-shovel').classList.remove('active-shovel');
@@ -701,6 +896,7 @@
     canvas.addEventListener('pointerleave', () => { state.hoverCell = null; });
 
     canvas.addEventListener('pointerdown', (e) => {
+      SoundFX.unlockAndStart();
       if (state.ended) return;
       const pt = pointerToCanvas(e);
       const sx = pt.x;
@@ -709,6 +905,7 @@
       for (let i = state.pickups.length - 1; i >= 0; i--) {
         const p = state.pickups[i];
         if (Math.hypot(sx - p.x, sy - p.y) <= p.r + 18) {
+          SoundFX.pickup(p.kind === 'coin');
           if (p.kind === 'mana') {
             state.mana += p.val;
             addRing(p.x, p.y, 20, '#49d8ff');
@@ -733,6 +930,7 @@
       const ctr = cellCenter(r, c);
       if (state.shovelMode) {
         if (state.grid[r][c]) {
+          SoundFX.click();
           const refund = Math.floor(state.grid[r][c].cost * 0.5);
           state.mana += refund;
           addRing(ctr.x, ctr.y, 22, '#ff8e9e');
@@ -755,6 +953,7 @@
       const mult = statMultiplier(lvl);
       state.mana -= tpl.cost;
       state.cooldowns[tpl.id] = tpl.cd;
+      SoundFX.place();
       state.grid[r][c] = {
         ...tpl,
         lvl,
@@ -832,6 +1031,8 @@
       } else if (state.enemies.length === 0) {
         if (state.waveIndex + 1 < state.totalWaves) {
           state.waveIndex += 1;
+          SoundFX.wave();
+          addPopup(canvas.width / 2, m.topPad + 28, t().wave(state.waveIndex + 1, state.totalWaves), '#ffd15c');
           state.spawnQueue = buildWaveQueue(state.save.stage, state.waveIndex);
           state.spawnTimer = 1.8;
         } else {
@@ -872,6 +1073,7 @@
             unit.timer -= s;
             if (hasTargetBelow && unit.timer <= 0) {
               unit.timer = unit.atkInterval;
+              SoundFX.shoot(unit.role);
               state.projectiles.push({
                 x: ctr.x,
                 y: ctr.y - 12,
@@ -890,6 +1092,7 @@
               unit.charge += s;
               if (unit.charge >= unit.chargeTime) {
                 unit.charge = 0;
+                SoundFX.shoot('laser');
                 state.screenShake = Math.max(state.screenShake, 0.16);
                 state.lasers.push({ x: ctr.x, topY: m.topPad, botY: ctr.y, life: 0.34, maxLife: 0.34, color: '#ffe45e' });
                 addRing(ctr.x, ctr.y - 14, 24, '#ffe45e');
@@ -951,8 +1154,9 @@
         if (en.shake > 0) en.shake = Math.max(0, en.shake - s);
 
         if (en.hp <= 0) {
+          SoundFX.kill(en.isBoss);
           addRing(en.x, en.y, en.isBoss ? 44 : 22, '#ffd15c');
-          spawnBurst(en.x, en.y, '#84cc16', en.isBoss ? 22 : 10);
+          spawnBurst(en.x, en.y, en.shirt || '#84cc16', en.isBoss ? 22 : 10);
           if (Math.random() < 0.45 || en.isBoss) {
             state.pickups.push({
               kind: 'coin',
@@ -1013,7 +1217,7 @@
         } else {
           const slowMult = en.slowTimer > 0 ? 0.6 : 1.0;
           en.y += en.speed * m.h * slowMult * s;
-          en.walkPhase += s * (en.id === 'zombie_runner' ? 11 : 6.8) * slowMult;
+          en.walkPhase += s * (en.id === 'zombie_runner' ? 11.5 : 7.0) * slowMult;
         }
 
         const bottomLine = m.topPad + ROWS * m.h;
@@ -1260,163 +1464,228 @@
       ctx.fill();
     }
 
-    function drawAnimatedZombie(en) {
+    // Современный детализированный зомби в рваной разноцветной одежде
+    function drawStyledZombie(en) {
       const p = en.walkPhase;
-      const legSwing = Math.sin(p) * (en.isBoss ? 5 : 6.5);
-      const armSwing = Math.cos(p) * 3.5;
-      const bodyBob = Math.abs(Math.sin(p)) * (en.isBoss ? 2.5 : 3.2);
-      const lean = en.id === 'zombie_runner' ? 0.14 : Math.sin(p) * 0.06;
-      const shakeX = en.shake > 0 ? Math.cos(state.time * 60) * 4.5 : 0;
-      const scale = en.isBoss ? 1.42 : en.id === 'zombie_brute' ? 1.18 : 1.0;
-
-      const skinColor = en.id === 'zombie_runner' ? '#7ec865'
-        : en.id === 'zombie_brute' ? '#659b5e'
-        : en.id === 'zombie_leaper' ? '#88d457'
-        : en.id === 'zombie_warlock' ? '#79b87a'
-        : en.isBoss ? '#5b8a4e'
-        : '#84c668';
-
-      const shirtColor = en.id === 'zombie_runner' ? '#4b5563'
-        : en.id === 'zombie_brute' ? '#57534e'
-        : en.id === 'zombie_leaper' ? '#3f6212'
-        : en.id === 'zombie_warlock' ? '#312e81'
-        : en.isBoss ? '#3b2818'
-        : '#4d6b53';
+      const stepL = Math.sin(p) * 5.2;
+      const stepR = Math.sin(p + Math.PI) * 5.2;
+      const armL = Math.cos(p) * 3.8;
+      const armR = Math.cos(p + Math.PI) * 3.8;
+      const bob = Math.abs(Math.sin(p)) * (en.isBoss ? 2.6 : 3.4);
+      const sway = Math.sin(p * 0.5) * (en.id === 'zombie_runner' ? 0.14 : 0.06);
+      const shakeX = en.shake > 0 ? Math.cos(state.time * 62) * 4.5 : 0;
+      const scale = en.isBoss ? 1.38 : en.id === 'zombie_brute' ? 1.16 : 1.0;
 
       ctx.save();
       ctx.translate(en.x + shakeX, en.y);
       ctx.scale(scale, scale);
 
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+      // Тень на земле
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
       ctx.beginPath();
-      ctx.ellipse(0, 14, 13, 4.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 15.5, 13.5, 4.8, 0, 0, Math.PI * 2);
       ctx.fill();
 
+      // Эффект замедления (Ледяная мята)
       if (en.slowTimer > 0) {
         ctx.fillStyle = 'rgba(103, 232, 249, 0.22)';
         ctx.strokeStyle = '#67e8f9';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 0, en.radius / scale + 4, 0, Math.PI * 2);
+        ctx.arc(0, 0, 21, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
 
+      // Аура босса
       if (en.isBoss) {
-        ctx.strokeStyle = 'rgba(255, 209, 92, 0.45)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255, 209, 92, 0.5)';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(0, 0, en.radius / scale + 6, state.time, state.time + Math.PI * 1.5);
+        ctx.arc(0, 0, 24, state.time * 1.4, state.time * 1.4 + Math.PI * 1.5);
         ctx.stroke();
       }
 
-      ctx.rotate(lean);
-      ctx.translate(0, -bodyBob);
+      ctx.rotate(sway);
+      ctx.translate(0, -bob);
 
-      ctx.strokeStyle = skinColor;
-      ctx.lineWidth = 4;
+      // Рваные штаны + кеды
+      ctx.fillStyle = en.pants;
+      ctx.beginPath();
+      ctx.roundRect(-7.5, 4, 6.2, 8.5 + stepL * 0.45, 2.5);
+      ctx.roundRect(1.3, 4, 6.2, 8.5 + stepR * 0.45, 2.5);
+      ctx.fill();
+
+      // Рваный край штанин
+      ctx.fillStyle = en.skin;
+      ctx.beginPath();
+      ctx.moveTo(-7.5, 11.5 + stepL * 0.45);
+      ctx.lineTo(-5.5, 9.5 + stepL * 0.45);
+      ctx.lineTo(-3.5, 12 + stepL * 0.45);
+      ctx.lineTo(-1.3, 10 + stepL * 0.45);
+      ctx.closePath();
+      ctx.fill();
+
+      // Кеды / ботинки с белым носком
+      ctx.fillStyle = en.shoe;
+      ctx.beginPath();
+      ctx.roundRect(-8.2, 11.5 + stepL * 0.55, 7.4, 4.2, 2);
+      ctx.roundRect(0.8, 11.5 + stepR * 0.55, 7.4, 4.2, 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-4.5, 12 + stepL * 0.55, 3, 2.5);
+      ctx.fillRect(4.5, 12 + stepR * 0.55, 3, 2.5);
+
+      // Руки в рукавах + кисти зомби
+      ctx.strokeStyle = en.shirt;
+      ctx.lineWidth = 4.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(-5, 5);
-      ctx.lineTo(-5, 12 + legSwing * 0.55);
-      ctx.moveTo(5, 5);
-      ctx.lineTo(5, 12 - legSwing * 0.55);
+      ctx.moveTo(-8.5, -2.5);
+      ctx.lineTo(-12.5, 2.5 + armL * 0.45);
+      ctx.moveTo(8.5, -2.5);
+      ctx.lineTo(12.5, 2.5 + armR * 0.45);
       ctx.stroke();
 
-      ctx.fillStyle = shirtColor;
+      ctx.fillStyle = en.skin;
       ctx.beginPath();
-      ctx.roundRect(-8, -3, 16, 10, 4);
+      ctx.arc(-13, 5.2 + armL * 0.55, 3.1, 0, Math.PI * 2);
+      ctx.arc(13, 5.2 + armR * 0.55, 3.1, 0, Math.PI * 2);
       ctx.fill();
 
-      if (en.id === 'zombie_brute') {
-        ctx.fillStyle = '#78716c';
-        ctx.beginPath();
-        ctx.arc(-9, -1, 5.5, 0, Math.PI * 2);
-        ctx.arc(9, -1, 5.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      ctx.strokeStyle = skinColor;
-      ctx.lineWidth = 3.5;
+      // Торс — рваная разноцветная футболка/худи
+      ctx.fillStyle = en.shirt;
       ctx.beginPath();
-      ctx.moveTo(-8, 0);
-      ctx.lineTo(-12, 6 + armSwing * 0.5);
-      ctx.moveTo(8, 0);
-      ctx.lineTo(12, 6 - armSwing * 0.5);
-      ctx.stroke();
+      ctx.roundRect(-9.2, -5.5, 18.4, 10.5, 4);
+      ctx.fill();
 
-      if (en.id === 'zombie_warlock') {
-        ctx.strokeStyle = '#a16207';
-        ctx.lineWidth = 2.5;
+      // Зубчатый рваный подол футболки + принт-молния/полоса
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-4.5, -3.2, 9, 2);
+
+      ctx.fillStyle = en.skin;
+      ctx.beginPath();
+      ctx.moveTo(-9, 4.5);
+      ctx.lineTo(-6.5, 2.2);
+      ctx.lineTo(-3.5, 5);
+      ctx.lineTo(0, 2.5);
+      ctx.lineTo(3.5, 5);
+      ctx.lineTo(6.5, 2.2);
+      ctx.lineTo(9, 4.5);
+      ctx.lineTo(9, 6.2);
+      ctx.lineTo(-9, 6.2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Посох шамана
+      if (en.acc === 'totem_staff') {
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.moveTo(13, 9);
-        ctx.lineTo(13, -12);
+        ctx.moveTo(14.5, 10);
+        ctx.lineTo(14.5, -15);
         ctx.stroke();
-        ctx.fillStyle = '#a3e635';
+        ctx.fillStyle = '#bef264';
         ctx.beginPath();
-        ctx.arc(13, -14, 3.5 + Math.sin(state.time * 7) * 0.8, 0, Math.PI * 2);
+        ctx.arc(14.5, -17, 4 + Math.sin(state.time * 7) * 0.8, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      const headY = -10;
-      ctx.fillStyle = skinColor;
+      // Голова зомби
+      const hy = -12.5;
+      ctx.fillStyle = en.skin;
       ctx.beginPath();
-      ctx.arc(0, headY, 8.5, 0, Math.PI * 2);
+      ctx.arc(0, hy, 8.8, 0, Math.PI * 2);
       ctx.fill();
 
-      if (en.id === 'zombie_runner') {
-        ctx.fillStyle = '#374151';
+      // Уши и шрам/царапина
+      ctx.beginPath();
+      ctx.arc(-9, hy + 0.5, 2.4, 0, Math.PI * 2);
+      ctx.arc(9, hy + 0.5, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#3f6212';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(3.5, hy - 5.5);
+      ctx.lineTo(6.5, hy - 2.5);
+      ctx.stroke();
+
+      // Головные уборы и причёски
+      if (en.acc === 'cap_red') {
+        ctx.fillStyle = '#ef4444';
         ctx.beginPath();
-        ctx.arc(0, headY - 1, 9.2, Math.PI * 0.95, Math.PI * 2.05);
+        ctx.arc(0, hy - 1.5, 9.2, Math.PI, Math.PI * 2);
         ctx.fill();
-      } else if (en.isBoss) {
-        ctx.fillStyle = '#d97706';
+        ctx.fillRect(-4, hy - 7.5, 13, 3.2);
+      } else if (en.acc === 'bandana_cyan') {
+        ctx.fillStyle = '#06b6d4';
+        ctx.fillRect(-8.5, hy - 6.5, 17, 4);
+      } else if (en.acc === 'mohawk_pink') {
+        ctx.fillStyle = '#ec4899';
         ctx.beginPath();
-        ctx.moveTo(-7, headY - 6);
-        ctx.lineTo(-9, headY - 14);
-        ctx.lineTo(-3, headY - 10);
-        ctx.lineTo(0, headY - 16);
-        ctx.lineTo(3, headY - 10);
-        ctx.lineTo(9, headY - 14);
-        ctx.lineTo(7, headY - 6);
+        ctx.moveTo(-2.5, hy - 8);
+        ctx.lineTo(0, hy - 16);
+        ctx.lineTo(2.5, hy - 8);
         ctx.closePath();
         ctx.fill();
-      } else {
-        ctx.strokeStyle = '#365314';
-        ctx.lineWidth = 2;
+      } else if (en.acc === 'headband_lime') {
+        ctx.fillStyle = '#a3e635';
+        ctx.fillRect(-8.6, hy - 6, 17.2, 3.5);
+      } else if (en.acc === 'royal_crown') {
+        ctx.fillStyle = '#ffd15c';
         ctx.beginPath();
-        ctx.moveTo(-2, headY - 8);
-        ctx.lineTo(-5, headY - 13);
-        ctx.moveTo(2, headY - 8);
-        ctx.lineTo(5, headY - 12);
-        ctx.stroke();
+        ctx.moveTo(-8, hy - 7.5);
+        ctx.lineTo(-10, hy - 16);
+        ctx.lineTo(-3.5, hy - 11.5);
+        ctx.lineTo(0, hy - 18);
+        ctx.lineTo(3.5, hy - 11.5);
+        ctx.lineTo(10, hy - 16);
+        ctx.lineTo(8, hy - 7.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, hy - 10, 2, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      ctx.fillStyle = en.id === 'zombie_warlock' || en.isBoss ? '#fef08a' : '#ff4d5a';
+      // Глаза с белкам и яркими зрачками
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(-3.2, headY + 0.5, 2, 0, Math.PI * 2);
-      ctx.arc(3.2, headY + 0.5, 2, 0, Math.PI * 2);
+      ctx.arc(-3.4, hy + 0.5, 2.8, 0, Math.PI * 2);
+      ctx.arc(3.4, hy + 0.5, 2.8, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.strokeStyle = '#14532d';
-      ctx.lineWidth = 1.6;
+      ctx.fillStyle = en.isBoss ? '#f59e0b' : '#dc2626';
       ctx.beginPath();
-      ctx.moveTo(-3.5, headY + 5);
-      ctx.lineTo(3.5, headY + 5);
-      ctx.stroke();
+      ctx.arc(-3.2, hy + 0.7, 1.4, 0, Math.PI * 2);
+      ctx.arc(3.6, hy + 0.7, 1.4, 0, Math.PI * 2);
+      ctx.fill();
 
+      // Рот с зубами
+      ctx.fillStyle = '#271216';
+      ctx.beginPath();
+      ctx.roundRect(-3.8, hy + 4.2, 7.6, 3.2, 1.2);
+      ctx.fill();
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(-2.4, hy + 4.4, 1.5, 1.5);
+      ctx.fillRect(0.9, hy + 4.4, 1.5, 1.5);
+
+      // Белая вспышка при получении урона
       if (en.hitFlash > 0) {
         ctx.fillStyle = `rgba(255, 255, 255, ${en.hitFlash * 5})`;
         ctx.beginPath();
-        ctx.arc(0, -1, 15, 0, Math.PI * 2);
+        ctx.arc(0, 0, 18, 0, Math.PI * 2);
         ctx.fill();
       }
 
       ctx.restore();
 
-      const bw = en.isBoss ? 50 : 30;
+      // Шкала здоровья над зомби
+      const bw = en.isBoss ? 52 : 30;
       const hpFrac = Math.max(0, en.hp / en.maxHp);
-      const barY = en.y - en.radius - 10;
+      const barY = en.y - en.radius - 11;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
       ctx.beginPath();
       ctx.roundRect(en.x - bw / 2, barY, bw, 4.5, 2);
@@ -1465,7 +1734,7 @@
         ctx.restore();
       });
 
-      state.enemies.forEach(drawAnimatedZombie);
+      state.enemies.forEach(drawStyledZombie);
 
       state.projectiles.forEach(p => {
         p.trail.forEach((tr, idx) => {
@@ -1549,6 +1818,9 @@
     function finishBattle(won) {
       state.ended = true;
       state.won = won;
+      if (won) SoundFX.win();
+      else SoundFX.lose();
+
       const lang = t();
       if (won) {
         addCoins(35 + state.save.stage * 10);
@@ -1609,7 +1881,9 @@
           <button class="buy-btn" ${state.save.coins < item.cost ? 'disabled' : ''}>🪙 ${item.cost}</button>
         `;
         el.querySelector('button').addEventListener('click', () => {
+          SoundFX.unlockAndStart();
           if (state.save.coins < item.cost) return;
+          SoundFX.pickup(true);
           state.save.coins -= item.cost;
           state.save.baseUpgrades[item.key] += 1;
           persist();
@@ -1633,7 +1907,9 @@
           <button class="buy-btn" ${state.save.coins < cost ? 'disabled' : ''}>🪙 ${cost}</button>
         `;
         el.querySelector('button').addEventListener('click', () => {
+          SoundFX.unlockAndStart();
           if (state.save.coins < cost) return;
+          SoundFX.pickup(true);
           state.save.coins -= cost;
           state.save.unitLevels[u.id] = lvl + 1;
           persist();
@@ -1645,13 +1921,23 @@
       });
     }
 
+    document.getElementById('btn-audio').addEventListener('click', () => {
+      const on = SoundFX.toggle();
+      if (on) SoundFX.click();
+      syncStaticLabels();
+    });
+
     document.getElementById('btn-speed').addEventListener('click', (e) => {
+      SoundFX.unlockAndStart();
+      SoundFX.click();
       state.speed = state.speed === 1 ? 2 : 1;
       e.currentTarget.textContent = `×${state.speed}`;
       e.currentTarget.classList.toggle('active', state.speed === 2);
     });
 
     document.getElementById('btn-lang').addEventListener('click', () => {
+      SoundFX.unlockAndStart();
+      SoundFX.click();
       state.save.lang = state.save.lang === 'ru' ? 'en' : 'ru';
       persist();
       syncStaticLabels();
@@ -1659,25 +1945,37 @@
     });
 
     document.getElementById('btn-shovel').addEventListener('click', (e) => {
+      SoundFX.unlockAndStart();
+      SoundFX.click();
       state.shovelMode = !state.shovelMode;
       e.currentTarget.classList.toggle('active-shovel', state.shovelMode);
       renderCards();
     });
 
     document.getElementById('btn-upgrades').addEventListener('click', () => {
+      SoundFX.unlockAndStart();
+      SoundFX.click();
       renderUpgradesModal();
       document.getElementById('upgModal').classList.add('open');
     });
 
     document.getElementById('btnStartNext').addEventListener('click', () => {
+      SoundFX.unlockAndStart();
+      SoundFX.wave();
       document.getElementById('upgModal').classList.remove('open');
       initBattle();
     });
 
-    document.getElementById('btn-restart').addEventListener('click', () => initBattle());
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      SoundFX.unlockAndStart();
+      SoundFX.click();
+      initBattle();
+    });
 
     document.getElementById('btnDoubleAd').addEventListener('click', (e) => {
+      SoundFX.unlockAndStart();
       if (state.adClaimed || state.runCoins <= 0) return;
+      SoundFX.pickup(true);
       state.adClaimed = true;
       const bonus = state.runCoins;
       state.save.coins += bonus;
@@ -1690,6 +1988,8 @@
     });
 
     document.getElementById('btnOpenUpgradesFromEnd').addEventListener('click', () => {
+      SoundFX.unlockAndStart();
+      SoundFX.click();
       document.getElementById('endModal').classList.remove('open');
       renderUpgradesModal();
       document.getElementById('upgModal').classList.add('open');
